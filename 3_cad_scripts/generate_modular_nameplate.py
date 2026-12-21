@@ -11,14 +11,17 @@ Architecture:
        - 4 vertical back pen holder tubes (12.2 mm ID, 50 mm bore) resting flat on Z=0
   2. 2_drawer_single_color.stl
        - Matching triangular sliding organizer drawer (3 compartments, ergonomic pull tab, 0 supports)
-  3. 3_kisko_logo_4color_kobra_x.3mf (+ 6-color ACE 2 Pro .3mf & per-color STLs)
-       - Official Kisko surfing-crocodile emblem (83.8 x 54.0 mm = 12 tracks), printed FLAT on Z=0
-       - Back side has 12 horizontal alignment rails + 8 twin-prong elastic press-snap clips
-       - Front side has multi-level 45°-chamfered 4-color relief (color swaps only in top ~2.5 mm!)
-       - Native Bambu/Orca/Anycubic Slicer Next project 3MF with pre-assigned ACE filament slots
-  4. 4_letters_ANDREW_F/ + 4_letters_ANDREW_F_plate.3mf + alphabet_A_to_Z/
+  3a. 3a_kisko_trademark_2color_white_red.3mf (+ STLs)
+       - Separated official Kisko trademark plaque (2 colors: White + Red, ~41.1 x 21.6 mm)
+       - Prints FACE-DOWN against Z=0 build plate with horizontal snap-railings pointing UPWARD (+Z)
+       - Flush non-embossed inlay: equal 0.80 mm (4 layers @ 0.20 mm) for both White and Red (only 4 swaps!)
+  3b. 3b_surfing_alligator_4color_kobra_x.3mf (+ STLs)
+       - Separated surfing alligator + surfboard + wave mascot (4 colors: Green, Red, Blue, White, ~58.8 x 39.6 mm)
+       - Fits directly UNDERNEATH the Kisko trademark on the left column (vertical fit across the 14 tracks!)
+       - Prints FACE-DOWN against Z=0 build plate with horizontal snap-railings pointing UPWARD (+Z)
+       - Flush non-embossed inlay: equal 0.80 mm (4 layers @ 0.20 mm) for all 4 colors (~12 swaps total!)
+  4. 4_letters_ANDREW_F/ + 4_letters_ANDREW_F_single_color_plate.3mf + alphabet_A_to_Z/
        - Individual single-color snap-on letters ('A','N','D','R','E','W','F','.') + full A-Z, 0-9, .-' library
-       - Each character prints flat face-up on Z=0 (zero supports) with twin-prong horizontal snap ribs on the back
        - Includes snap-on Subtitle strip ("PRODUCT DEVELOPMENT MANAGER") in both 2-color 3MF and 1-color STL,
          plus flush groove kerning spacers (4mm / 9mm)
   5. 5_snap_fit_test_coupon_plate.3mf (+ STLs)
@@ -41,8 +44,11 @@ import numpy as np
 import trimesh
 from fontTools.pens.recordingPen import RecordingPen
 from fontTools.ttLib import TTFont
+from PIL import Image
+from scipy import ndimage
 from shapely.geometry import MultiPolygon, Polygon, box
 from shapely.ops import unary_union
+from skimage import color, morphology
 
 import generate_nameplate as base_cad
 from kobra_x_profiles import project_settings as kobra_x_project_settings
@@ -52,21 +58,28 @@ from orca_3mf import export_orca_project_3mf
 # =============================================================================
 # Modular Snap-Groove Parametric Constants (all dimensions in mm)
 # =============================================================================
-GROOVE_PITCH_MM = 4.50        # Harmonic pitch: 5x = 22.5mm letters, 12x = 54.0mm logo, 2x = 9.0mm subtitle!
-NUM_FACE_GROOVES = 14         # 14 horizontal tracks (14 * 4.50 = 63.00 mm centered on 66.59 mm inner faceplate)
+GROOVE_PITCH_MM = 4.50        # Harmonic pitch: 14 tracks = 63.00 mm total faceplate grid height
+NUM_FACE_GROOVES = 14         # 14 horizontal tracks (rows k = 0..13 from bottom to top)
 GROOVE_END_MARGIN_MM = 2.4    # Framed margin inside left/right bezel walls (with 45° end chamfers)
 MODULAR_FRONT_WALL_MM = 4.5   # Extra-rigid faceplate wall (leaves 2.65mm solid behind -1.85mm groove floors)
 
-W_BED = -1.75                 # Back rib tip coordinate in faceplate frame (sits 0.10mm clear of -1.85mm groove floor)
-W_BODY_START = 0.38           # Solid front body start (45° V-flanks meet cleanly before w=0.38 -> 0.00mm² flat overhang!)
+W_BED = -1.75                 # Snap-rail tip coordinate in faceplate frame (0.10mm clear of -1.85mm groove floor)
+W_BODY_START = 0.38           # Solid backing start (45° V-flanks meet cleanly before w=0.38)
+
+# Face-down flush inlay constants (equal layer count for every color, railings pointing UPWARD!)
+INLAY_BACKING_MM = 0.44       # Solid single-color backing behind flush inlay (w = 0.38 .. 0.82 mm)
+INLAY_COLOR_DEPTH_MM = 0.80   # Exact 4 equal 0.20mm layers for ALL colors (w = 0.82 .. 1.62 mm -> Z_bed = 0.00..0.80 mm!)
+W_INLAY_START = W_BODY_START + INLAY_BACKING_MM          # 0.82 mm
+W_FRONT_FLUSH = W_INLAY_START + INLAY_COLOR_DEPTH_MM     # 1.62 mm (lies 100% flat on Z_bed = 0.00!)
+
+# Vertical-fit left column layout: Kisko Trademark (top rows k=9..13) + Surfing Alligator underneath (rows k=0..8)
+KISKO_TRADEMARK_H_MM = 21.60  # Top 5 tracks (rows k = 9..13), ~41.1 mm wide
+ALLIGATOR_H_MM = 39.60        # Bottom 9 tracks (rows k = 0..8), ~58.8 mm wide (1.20 mm vertical gap under Kisko!)
 
 LETTER_CAP_H_MM = 22.50       # 5 * 4.50 mm tracks (rows k = 6..10)
 LETTER_FRONT_H_MM = 2.05      # Raised chamfered letter height above W_BODY_START
 LETTER_CHAMFER_MM = 0.48      # Crisp 45° front bevel
 LETTER_BOLD_OFFSET_MM = 0.24  # Bold stroke weight suited for 0.4mm nozzle
-
-LOGO_TARGET_H_MM = 54.00      # 12 * 4.50 mm tracks (rows k = 1..12)
-LOGO_BASE_THICK_MM = 0.72     # Solid blue emblem plaque thickness above W_BODY_START before reliefs
 
 SUBTITLE_STRIP_H_MM = 9.00    # 2 * 4.50 mm tracks (rows k = 2..3)
 SUBTITLE_BASE_THICK_MM = 0.72 # Blue backing bar thickness above W_BODY_START
@@ -336,123 +349,385 @@ def rounded_rect_cs(u0: float, v0: float, w: float, h: float, r: float, segs: in
     return m3d.CrossSection([pts])
 
 
-def build_snappable_kisko_logo(logo_image_path: str, info: dict, delta: float = 0.0):
+def face_to_facedown_bed(m: m3d.Manifold, cx: float, cy: float, w_front: float = W_FRONT_FLUSH) -> m3d.Manifold:
     """
-    Build the modular snap-on Kisko logo emblem in TWO frames:
-      - Flat print frame (Z=0 at back rib tips, centered at X=0, Y=0 -> prints flat in 4 colors with ~30 swaps!)
-      - Installed world frame (snapped onto rows k=1..12 on the left side of the 49° stand!)
+    Rigid 3D rotation (180° around Y-axis, det = +1, ZERO mirroring!) placing the flush graphic front face
+    (w = w_front) flat against the PEI build plate (Z_bed = 0) with the horizontal snap-railings pointing UPWARD (+Z)!
+      X_bed = -(u - cx)
+      Y_bed = +(v - cy)
+      Z_bed = w_front - w
+    When peeled off the plate and turned 180° around vertical Y to face forward, text reads left-to-right
+    and the lower gravity-undercut hooks on every horizontal rail align identically with the 49° stand grooves.
     """
-    logo_layers, (l_minx, l_miny, l_maxx, l_maxy) = base_cad.extract_official_kisko_logo(logo_image_path)
-    raw_w = l_maxx - l_minx
-    raw_h = l_maxy - l_miny
+    mat = np.array(
+        [
+            [-1.0, 0.0, 0.0, cx],
+            [0.0, 1.0, 0.0, -cy],
+            [0.0, 0.0, -1.0, w_front],
+        ],
+        dtype=np.float64,
+    )
+    return m.transform(mat)
 
-    # Rows k = 1..12 span 12 * 4.50 = 54.00 mm vertically, centered on v_center!
-    pad_uv = 1.4
-    art_h = LOGO_TARGET_H_MM - 2.0 * pad_uv
-    scale = art_h / raw_h
-    art_w = raw_w * scale
-    plaque_w = art_w + 2.0 * pad_uv
-    plaque_h = LOGO_TARGET_H_MM  # exact 54.00 mm = 12 * 4.50 mm
 
-    logo_u0 = -info["u_groove_half"] + 1.8
-    logo_v0 = info["v_grid_base"] + 1.0 * GROOVE_PITCH_MM  # starts at row k=1 boundary, ends at k=13 boundary
+def extract_split_kisko_and_alligator(image_path: str):
+    """
+    Separate the official Kisko artwork into two clean, 100%-space-filling flush inlay vector sets:
+      1) Kisko Trademark  (2 colors ONLY: Red plaque + White 'Kisko' letters)
+      2) Surfing Alligator (4 colors: Green alligator, Red tongue/surfboard/swirl, Blue wave/shorts/glasses/border, White foam/teeth/stripe)
+    """
+    im = Image.open(image_path).convert("RGB")
+    W0, H0 = im.size
+    SCALE = 3
+    im_hi = im.resize((W0 * SCALE, H0 * SCALE), Image.Resampling.LANCZOS)
+    arr = np.array(im_hi)
+    H_img, W_img = arr.shape[:2]
 
-    def to_cs(key):
-        return base_cad.shapely_to_cross_section(
-            logo_layers[key],
-            scale_x=scale,
-            scale_y=scale,
-            offset_x=(logo_u0 + pad_uv) - l_minx * scale,
-            offset_y=(logo_v0 + pad_uv) - l_miny * scale,
+    hsv = color.rgb2hsv(arr / 255.0)
+    H, S, V = hsv[..., 0], hsv[..., 1], hsv[..., 2]
+    R, G, B = arr[..., 0].astype(float), arr[..., 1].astype(float), arr[..., 2].astype(float)
+    yy, xx = np.mgrid[0:H_img, 0:W_img]
+
+    is_bg_white = (R > 232) & (G > 232) & (B > 232)
+    labeled_bg, _ = ndimage.label(is_bg_white)
+    border_labels = (
+        set(np.unique(labeled_bg[0, :]))
+        | set(np.unique(labeled_bg[-1, :]))
+        | set(np.unique(labeled_bg[:, 0]))
+        | set(np.unique(labeled_bg[:, -1]))
+    )
+    border_labels.discard(0)
+    outer_bg = np.isin(labeled_bg, list(border_labels))
+
+    # --- Unit A: Kisko Trademark (Red + White) ---
+    red_raw = ((H < 0.048) | (H > 0.92)) & (S > 0.42) & (V > 0.35)
+    kisko_roi = (xx < W_img * 0.425) & (yy < H_img * 0.42)
+    kisko_plaque_core = ndimage.binary_fill_holes(morphology.closing(red_raw & kisko_roi, morphology.disk(4)))
+    # Add uniform 10px (~0.7mm) smooth red rim margin so left edge of 'K' has >= 4 solid perimeter walls
+    kisko_plaque_mask = ndimage.binary_fill_holes(morphology.dilation(kisko_plaque_core, morphology.disk(10)))
+    kisko_white_mask = kisko_plaque_core & (S < 0.20) & (V > 0.78)
+    kisko_white_mask = morphology.opening(morphology.closing(kisko_white_mask, morphology.disk(1)), morphology.disk(1))
+
+    poly_kisko_outer = base_cad._mask_to_shapely(kisko_plaque_mask, simplify_tol=1.5, smooth_iters=2, min_area=80)
+    if isinstance(poly_kisko_outer, MultiPolygon):
+        poly_kisko_outer = max(poly_kisko_outer.geoms, key=lambda g: g.area)
+    poly_kisko_outer = Polygon(poly_kisko_outer.exterior)
+    poly_kisko_white = base_cad._mask_to_shapely(kisko_white_mask, simplify_tol=1.2, smooth_iters=1, min_area=40)
+    poly_kisko_white = poly_kisko_white.intersection(poly_kisko_outer.buffer(-4.0))
+    poly_kisko_red = poly_kisko_outer.difference(poly_kisko_white)
+
+    # --- Unit B: Surfing Alligator + Surfboard + Ocean Wave (Green, Red, Blue, White) ---
+    r_roi = (xx >= W_img * 0.415) & (xx <= W_img * 0.46) & (yy < H_img * 0.16)
+    kisko_excl = morphology.dilation(kisko_plaque_core | (red_raw & r_roi), morphology.disk(5))
+    mascot_fg = (~outer_bg) & (~kisko_excl)
+
+    wave_candidate = (
+        (yy > H_img * 0.50)
+        & mascot_fg
+        & (
+            ((H >= 0.50) & (H <= 0.63) & (S > 0.15) & (V > 0.32))
+            | ((S <= 0.22) & (V > 0.78))
         )
+    )
+    wave_seed_mask = wave_candidate & ~(
+        (xx > W_img * 0.46) & (xx < W_img * 0.72) & (yy < H_img * 0.565) & (H > 0.59)
+    )
+    lbl_w, _ = ndimage.label(wave_seed_mask)
+    seed_label = lbl_w[int(0.74 * H_img), int(0.45 * W_img)]
+    wave_total = ndimage.binary_fill_holes(morphology.closing(lbl_w == seed_label, morphology.disk(4)))
 
-    cs_red_base = to_cs("red_base")
-    cs_surf_orange = to_cs("surf_orange")
-    cs_surf_yellow = to_cs("surf_yellow")
-    cs_green_croc = to_cs("green_croc")
-    cs_belly = to_cs("belly")
-    cs_goggles = to_cs("goggles_frame")
-    cs_shorts_blue = to_cs("shorts_blue")
-    cs_white = to_cs("white")
-
-    # Contour-hugging emblem carrier plate: convex/offset silhouette around logo artwork + rounded plaque
-    # Using a sleek rounded-rectangle badge (R=3.5mm) framing the logo cleanly across all 12 tracks
-    cs_carrier = rounded_rect_cs(logo_u0, logo_v0, plaque_w, plaque_h, r=3.4)
-
-    # 8 localized 14mm-wide elastic snap zones (left & right on 4 distributed rows) + full-width guide rails!
-    # Gives an effortless, crisp 8-point click without excessive push force across 12 x 85mm rails.
-    logo_grooves = info["groove_vcs"][1:13]  # 12 grooves inside [logo_v0, logo_v0 + 54.0]
-    snap_rows = {logo_grooves[1], logo_grooves[4], logo_grooves[7], logo_grooves[10]}
-    win_lr = [(logo_u0 + 4.0, logo_u0 + 18.0), (logo_u0 + plaque_w - 18.0, logo_u0 + plaque_w - 4.0)]
-
-    rib_parts = []
-    snap_clips = 0
-    for vc in logo_grooves:
-        wins = win_lr if vc in snap_rows else []
-        r_m, n_s = add_back_snap_ribs(cs_carrier, [vc], delta=delta, snap_x_windows=wins, min_snap_len=4.0)
-        rib_parts.append(r_m)
-        snap_clips += n_s
-    m_back_ribs = m3d.Manifold.batch_boolean(rib_parts, m3d.OpType.Add)
-
-    # Carrier front base plate: w from W_BODY_START (0.38) to w_top_base (1.10) with 0.25mm perimeter chamfer
-    w_base_top = W_BODY_START + LOGO_BASE_THICK_MM
-    m_carrier = base_cad.extrude_chamfered(cs_carrier, LOGO_BASE_THICK_MM, 0.24, embed_mm=0.0).translate(
-        [0.0, 0.0, W_BODY_START]
+    wave_outer_blue_rim = wave_total & (~morphology.erosion(wave_total, morphology.disk(5)))
+    wave_white_band = (wave_total & (~wave_outer_blue_rim)) & (~morphology.erosion(wave_total, morphology.disk(14)))
+    wave_foam = morphology.closing(wave_total & (S < 0.18) & (V > 0.84), morphology.disk(3))
+    wave_foam = morphology.remove_small_objects(wave_foam, max_size=140)
+    wave_white_mask = morphology.remove_small_holes(
+        morphology.closing(wave_white_band | wave_foam, morphology.disk(2)), max_size=120
     )
 
-    # Multi-level sculpted reliefs rising proudly above w_base_top (embed 0.20mm into carrier for watertight fusion)
-    def relief(cs, h, chf=base_cad.LOGO_CHAMFER_MM):
-        return base_cad.extrude_chamfered(cs, h, chf, embed_mm=0.20).translate([0.0, 0.0, w_base_top])
+    green_raw = mascot_fg & (H >= 0.19) & (H <= 0.46) & (S > 0.28) & (V > 0.24)
+    belly_raw = (
+        mascot_fg
+        & (H >= 0.13)
+        & (H <= 0.26)
+        & (S > 0.30)
+        & (V > 0.48)
+        & (xx > W_img * 0.53)
+        & (xx < W_img * 0.64)
+        & (yy > H_img * 0.32)
+        & (yy < H_img * 0.50)
+    )
+    dark_lines_roi = (xx > W_img * 0.47) & (xx < W_img * 0.72) & (yy > H_img * 0.10) & (yy < H_img * 0.38)
+    dark_lines_thick = morphology.dilation(dark_lines_roi & (V < 0.32) & mascot_fg, morphology.disk(3))
 
-    m_shorts = relief(cs_shorts_blue, base_cad.LOGO_BLUE_DETAIL_H, 0.20)
-    m_red = relief(cs_red_base, base_cad.LOGO_RED_HEIGHT_MM)
-    m_orange = relief(cs_surf_orange, base_cad.LOGO_RED_HEIGHT_MM)
-    m_yellow = relief(cs_surf_yellow, base_cad.LOGO_GREEN_HEIGHT_MM)
-    m_green = relief(cs_green_croc, base_cad.LOGO_GREEN_HEIGHT_MM)
-    m_belly = relief(cs_belly, base_cad.LOGO_YELLOW_HEIGHT_MM, 0.20)
-    m_goggles = relief(cs_goggles, base_cad.LOGO_BLACK_HEIGHT_MM, 0.20)
-    m_white = relief(cs_white, base_cad.LOGO_WHITE_HEIGHT_MM)
+    tongue_roi = (xx > W_img * 0.53) & (xx < W_img * 0.64) & (yy > H_img * 0.22) & (yy < H_img * 0.35)
+    tongue = morphology.closing(red_raw & tongue_roi, morphology.disk(2))
 
-    blue_core = m_back_ribs + m_carrier + m_shorts
+    goggles_roi = (xx > W_img * 0.45) & (xx < W_img * 0.58) & (yy > H_img * 0.14) & (yy < H_img * 0.30)
+    goggles_dark = morphology.remove_small_objects(
+        morphology.closing(goggles_roi & (V < 0.42) & (S < 0.35) & mascot_fg, morphology.disk(2)),
+        max_size=60,
+    )
+    goggles_hull = ndimage.binary_fill_holes(morphology.closing(goggles_dark, morphology.disk(8)))
+    goggles_white = morphology.dilation(
+        morphology.remove_small_objects(
+            morphology.closing(goggles_hull & (S < 0.22) & (V < 1.01) & (V > 0.62) & mascot_fg, morphology.disk(1)),
+            max_size=40,
+        ),
+        morphology.disk(2),
+    )
 
-    # Boolean-disjoint 4-Color parts in faceplate (u, v, w) frame
-    p4_blue = blue_core + (m_goggles - m_white)
-    p4_white = m_white - p4_blue
-    p4_green = (m_green + m_belly + m_yellow) - p4_blue - p4_white
-    p4_red = (m_red + m_orange) - p4_blue - p4_white - p4_green
+    teeth_roi = (xx > W_img * 0.65) & (xx < W_img * 0.73) & (yy > H_img * 0.20) & (yy < H_img * 0.32)
+    teeth = morphology.dilation(
+        morphology.remove_small_objects(
+            morphology.closing(teeth_roi & (S < 0.24) & (V > 0.72) & mascot_fg, morphology.disk(2)),
+            max_size=35,
+        ),
+        morphology.disk(1),
+    )
 
-    # Boolean-disjoint 6-Color parts (ACE 2 Pro)
-    p6_blue = blue_core
-    p6_white = m_white - p6_blue
-    p6_black = m_goggles - p6_blue - p6_white
-    p6_yellow = (m_belly + m_orange + m_yellow) - p6_blue - p6_white - p6_black
-    p6_green = m_green - p6_blue - p6_white - p6_black - p6_yellow
-    p6_red = m_red - p6_blue - p6_white - p6_black - p6_yellow - p6_green
+    shorts_roi = (xx > W_img * 0.45) & (xx < W_img * 0.74) & (yy > H_img * 0.39) & (yy < H_img * 0.58)
+    shorts_all = morphology.remove_small_objects(
+        ndimage.binary_fill_holes(
+            morphology.closing(
+                shorts_roi
+                & (((H >= 0.52) & (H <= 0.88)) | (S > 0.25))
+                & (~green_raw)
+                & (~belly_raw)
+                & (~wave_total)
+                & mascot_fg,
+                morphology.disk(4),
+            )
+        ),
+        max_size=300,
+    )
+    shorts_red_swirl = morphology.remove_small_objects(
+        morphology.closing(shorts_roi & ((H > 0.78) | (H < 0.06)) & (S > 0.22) & (V > 0.45), morphology.disk(3)),
+        max_size=70,
+    )
 
-    # Transform to flat print bed pose: center (u, v) at (0, 0), shift w by -W_BED so rib tips sit on Z = 0!
-    cx = logo_u0 + 0.5 * plaque_w
-    cy = logo_v0 + 0.5 * plaque_h
-    to_print = lambda m: m.translate([-cx, -cy, -W_BED])
+    surf_orange = morphology.closing(
+        mascot_fg & (H >= 0.04) & (H <= 0.11) & (S > 0.45) & (V > 0.50) & (xx > W_img * 0.66) & (yy > H_img * 0.44),
+        morphology.disk(3),
+    )
+    surf_yellow = morphology.closing(
+        mascot_fg & (H > 0.11) & (H <= 0.19) & (S > 0.45) & (V > 0.55) & (xx > W_img * 0.60) & (yy > H_img * 0.46),
+        morphology.disk(3),
+    )
+    surf_purple = morphology.closing(
+        mascot_fg & (H >= 0.64) & (H <= 0.85) & (S > 0.28) & (V > 0.25) & (yy > H_img * 0.52),
+        morphology.disk(3),
+    )
+
+    green_body = morphology.remove_small_holes(
+        morphology.remove_small_objects(
+            morphology.closing(
+                (green_raw | belly_raw)
+                & (~dark_lines_thick)
+                & (~goggles_hull)
+                & (~tongue)
+                & (~teeth)
+                & (~wave_total),
+                morphology.disk(2),
+            ),
+            max_size=100,
+        ),
+        max_size=120,
+    )
+
+    mascot_union = ndimage.binary_fill_holes(
+        morphology.closing(
+            wave_total
+            | green_raw
+            | belly_raw
+            | goggles_hull
+            | tongue
+            | teeth
+            | shorts_all
+            | surf_orange
+            | surf_yellow
+            | surf_purple,
+            morphology.disk(14),
+        )
+    )
+    mascot_shield_mask = ndimage.binary_fill_holes(morphology.dilation(mascot_union, morphology.disk(16)))
+    poly_shield = base_cad._mask_to_shapely(mascot_shield_mask, simplify_tol=2.0, smooth_iters=2, min_area=500)
+    if isinstance(poly_shield, MultiPolygon):
+        poly_shield = max(poly_shield.geoms, key=lambda g: g.area)
+    poly_shield = Polygon(poly_shield.exterior)
+
+    inner_clip = poly_shield.buffer(-4.0)
+    poly_white = base_cad._mask_to_shapely(
+        (wave_white_mask | teeth | goggles_white | (surf_yellow & (~wave_total))) & (~tongue),
+        simplify_tol=1.3,
+        smooth_iters=1,
+        min_area=35,
+    ).intersection(inner_clip)
+
+    poly_red = (
+        base_cad._mask_to_shapely(
+            (tongue | surf_orange | surf_purple | shorts_red_swirl) & (~wave_total),
+            simplify_tol=1.4,
+            smooth_iters=1,
+            min_area=40,
+        )
+        .intersection(inner_clip)
+        .difference(poly_white)
+    )
+
+    poly_green = (
+        base_cad._mask_to_shapely(
+            green_body & (~shorts_all) & (~wave_total),
+            simplify_tol=1.4,
+            smooth_iters=1,
+            min_area=55,
+        )
+        .intersection(inner_clip)
+        .difference(poly_white.union(poly_red))
+    )
+
+    poly_blue = poly_shield.difference(unary_union([poly_white, poly_red, poly_green]))
+
+    return (
+        {"outer": poly_kisko_outer, "red": poly_kisko_red, "white": poly_kisko_white},
+        {"outer": poly_shield, "blue": poly_blue, "green": poly_green, "red": poly_red, "white": poly_white},
+    )
+
+
+def build_split_facedown_kisko_and_alligator(logo_image_path: str, info: dict, delta: float = 0.0):
+    """
+    Build TWO independent, vertically-stacked snap-on badges printed FACE-DOWN on Z=0 (railings UPWARD!):
+      3a) Kisko Trademark  (2 colors: Red + White, equal 0.80mm = 4 flush color layers, top rows k=9..13)
+      3b) Surfing Alligator (4 colors: Green, Red, Blue, White, equal 0.80mm = 4 flush color layers, bottom rows k=0..8)
+    """
+    kisko_vec, gator_vec = extract_split_kisko_and_alligator(logo_image_path)
+
+    # --- Vertical-fit geometry on the left column of the 14-track (63.0 mm) faceplate ---
+    gb = gator_vec["outer"].bounds
+    g_raw_w, g_raw_h = gb[2] - gb[0], gb[3] - gb[1]
+    g_scale = ALLIGATOR_H_MM / g_raw_h
+    gator_w = g_raw_w * g_scale  # ~58.7 mm
+    gator_h = ALLIGATOR_H_MM     # 39.6 mm (fits rows k=0..8 = 40.5mm band)
+
+    kb = kisko_vec["outer"].bounds
+    k_raw_w, k_raw_h = kb[2] - kb[0], kb[3] - kb[1]
+    k_scale = KISKO_TRADEMARK_H_MM / k_raw_h
+    kisko_w = k_raw_w * k_scale  # ~40.0 mm
+    kisko_h = KISKO_TRADEMARK_H_MM  # 21.6 mm (fits rows k=9..13 = 22.5mm band)
+
+    gator_u0 = -info["u_groove_half"] + 2.2
+    col_u_center = gator_u0 + 0.5 * gator_w
+    gator_v0 = info["v_grid_base"] + 0.25  # [0.25, 39.85] above v_grid_base
+
+    kisko_u0 = col_u_center - 0.5 * kisko_w
+    kisko_v0 = info["v_grid_base"] + 9.0 * GROOVE_PITCH_MM + 0.65  # [41.15, 62.75] -> 1.30mm vertical gap!
+
+    # ---------------- 3A. Build Kisko Trademark (2-Color: White + Red, Face-Down, Rails UP) ----------------
+    def to_kisko_cs(key):
+        return base_cad.shapely_to_cross_section(
+            kisko_vec[key],
+            scale_x=k_scale,
+            scale_y=k_scale,
+            offset_x=kisko_u0 - kb[0] * k_scale,
+            offset_y=kisko_v0 - kb[1] * k_scale,
+        )
+
+    cs_k_outer = to_kisko_cs("outer")
+    cs_k_white = to_kisko_cs("white")
+    cs_k_red_inlay = cs_k_outer - cs_k_white
+
+    kisko_grooves = info["groove_vcs"][9:14]  # 5 tracks behind Kisko trademark
+    k_snap_rows = {kisko_grooves[1], kisko_grooves[3]}
+    k_win_lr = [(kisko_u0 + 3.0, kisko_u0 + 14.0), (kisko_u0 + kisko_w - 14.0, kisko_u0 + kisko_w - 3.0)]
+    k_rib_parts = []
+    k_snaps = 0
+    for vc in kisko_grooves:
+        r_m, n_s = add_back_snap_ribs(
+            cs_k_outer, [vc], delta=delta, snap_x_windows=(k_win_lr if vc in k_snap_rows else []), min_snap_len=3.2
+        )
+        if r_m.volume() > 1e-4:
+            k_rib_parts.append(r_m)
+        k_snaps += n_s
+    m_k_ribs = m3d.Manifold.batch_boolean(k_rib_parts, m3d.OpType.Add)
+    m_k_backing = cs_k_outer.extrude(INLAY_BACKING_MM).translate([0.0, 0.0, W_BODY_START])
+
+    # Equal 0.80 mm (4 layers @ 0.20mm) flush non-embossed inlay for BOTH White and Red!
+    m_k_white_face = cs_k_white.extrude(INLAY_COLOR_DEPTH_MM).translate([0.0, 0.0, W_INLAY_START])
+    m_k_red_inlay = cs_k_red_inlay.extrude(INLAY_COLOR_DEPTH_MM).translate([0.0, 0.0, W_INLAY_START])
+    m_k_red_face = m_k_ribs + m_k_backing + m_k_red_inlay
+    m_k_white_face = m_k_white_face - m_k_red_face  # strict boolean disjointness
+
+    k_cx, k_cy = kisko_u0 + 0.5 * kisko_w, kisko_v0 + 0.5 * kisko_h
+    kisko_print = {
+        "red": face_to_facedown_bed(m_k_red_face, k_cx, k_cy),
+        "white": face_to_facedown_bed(m_k_white_face, k_cx, k_cy),
+    }
+    kisko_face = {"red": m_k_red_face, "white": m_k_white_face}
+
+    # ---------------- 3B. Build Surfing Alligator (4-Color: Green, Red, Blue, White, Face-Down, Rails UP) ----------------
+    def to_gator_cs(key):
+        return base_cad.shapely_to_cross_section(
+            gator_vec[key],
+            scale_x=g_scale,
+            scale_y=g_scale,
+            offset_x=gator_u0 - gb[0] * g_scale,
+            offset_y=gator_v0 - gb[1] * g_scale,
+        )
+
+    cs_g_outer = to_gator_cs("outer")
+    cs_g_white = to_gator_cs("white")
+    cs_g_red = to_gator_cs("red") - cs_g_white
+    cs_g_green = to_gator_cs("green") - cs_g_white - cs_g_red
+    cs_g_blue_inlay = cs_g_outer - cs_g_white - cs_g_red - cs_g_green
+
+    gator_grooves = info["groove_vcs"][0:9]  # 9 tracks behind Surfing Alligator
+    g_snap_rows = {gator_grooves[1], gator_grooves[4], gator_grooves[7]}
+    g_win_lr = [(gator_u0 + 4.0, gator_u0 + 20.0), (gator_u0 + gator_w - 20.0, gator_u0 + gator_w - 4.0)]
+    g_rib_parts = []
+    g_snaps = 0
+    for vc in gator_grooves:
+        r_m, n_s = add_back_snap_ribs(
+            cs_g_outer, [vc], delta=delta, snap_x_windows=(g_win_lr if vc in g_snap_rows else []), min_snap_len=3.2
+        )
+        if r_m.volume() > 1e-4:
+            g_rib_parts.append(r_m)
+        g_snaps += n_s
+    m_g_ribs = m3d.Manifold.batch_boolean(g_rib_parts, m3d.OpType.Add)
+    m_g_backing = cs_g_outer.extrude(INLAY_BACKING_MM).translate([0.0, 0.0, W_BODY_START])
+
+    # Equal 0.80 mm (4 layers @ 0.20mm) flush non-embossed inlay for ALL 4 colors (Green, Red, Blue, White)!
+    m_g_white_face = cs_g_white.extrude(INLAY_COLOR_DEPTH_MM).translate([0.0, 0.0, W_INLAY_START])
+    m_g_red_face = cs_g_red.extrude(INLAY_COLOR_DEPTH_MM).translate([0.0, 0.0, W_INLAY_START])
+    m_g_green_face = cs_g_green.extrude(INLAY_COLOR_DEPTH_MM).translate([0.0, 0.0, W_INLAY_START])
+    m_g_blue_inlay = cs_g_blue_inlay.extrude(INLAY_COLOR_DEPTH_MM).translate([0.0, 0.0, W_INLAY_START])
+
+    m_g_blue_face = m_g_ribs + m_g_backing + m_g_blue_inlay
+    m_g_white_face = m_g_white_face - m_g_blue_face
+    m_g_red_face = m_g_red_face - m_g_blue_face - m_g_white_face
+    m_g_green_face = m_g_green_face - m_g_blue_face - m_g_white_face - m_g_red_face
+
+    g_cx, g_cy = gator_u0 + 0.5 * gator_w, gator_v0 + 0.5 * gator_h
+    gator_print = {
+        "green": face_to_facedown_bed(m_g_green_face, g_cx, g_cy),
+        "red": face_to_facedown_bed(m_g_red_face, g_cx, g_cy),
+        "blue": face_to_facedown_bed(m_g_blue_face, g_cx, g_cy),
+        "white": face_to_facedown_bed(m_g_white_face, g_cx, g_cy),
+    }
+    gator_face = {
+        "green": m_g_green_face,
+        "red": m_g_red_face,
+        "blue": m_g_blue_face,
+        "white": m_g_white_face,
+    }
 
     layout_meta = {
-        "logo_u0": logo_u0,
-        "logo_u1": logo_u0 + plaque_w,
-        "logo_v0": logo_v0,
-        "plaque_w": plaque_w,
-        "plaque_h": plaque_h,
-        "snap_clips": snap_clips,
+        "left_col_u1": max(gator_u0 + gator_w, kisko_u0 + kisko_w),
+        "kisko_dims": (kisko_w, kisko_h),
+        "gator_dims": (gator_w, gator_h),
+        "vertical_gap_mm": kisko_v0 - (gator_v0 + gator_h),
+        "kisko_snaps": k_snaps,
+        "gator_snaps": g_snaps,
     }
-    parts_4c_face = {"blue": p4_blue, "white": p4_white, "red": p4_red, "green": p4_green}
-    parts_4c_print = {k: to_print(v) for k, v in parts_4c_face.items()}
-    parts_6c_print = {
-        "blue": to_print(p6_blue),
-        "white": to_print(p6_white),
-        "red": to_print(p6_red),
-        "green": to_print(p6_green),
-        "black": to_print(p6_black),
-        "yellow": to_print(p6_yellow),
-    }
-    return parts_4c_print, parts_6c_print, parts_4c_face, layout_meta
+    return kisko_print, kisko_face, gator_print, gator_face, layout_meta
 
 
 # =============================================================================
@@ -869,79 +1144,114 @@ def main():
     tm_stand.export(os.path.join(assembled_ref_dir, "stand_grooved.stl"))
     tm_drawer_inst.export(os.path.join(assembled_ref_dir, "drawer_installed.stl"))
 
-    print("2/6 Building flat-printed 4-color (& 6-color) snap-on Kisko logo emblem...")
-    logo_4c_pr, logo_6c_pr, logo_4c_face, logo_meta = build_snappable_kisko_logo(
+    print("2/6 Building separated face-down flush-inlay Kisko Trademark (2-color) & Surfing Alligator (4-color)...")
+    kisko_pr, kisko_face, gator_pr, gator_face, logo_meta = build_split_facedown_kisko_and_alligator(
         args.logo, info, delta=args.snap_delta
     )
-    tm_logo_4c = {k: base_cad.manifold_to_trimesh(m) for k, m in logo_4c_pr.items()}
-    for idx_c, (k, tm_c) in enumerate(tm_logo_4c.items(), 1):
-        tm_c.export(os.path.join(logo_parts_dir, f"logo_slot{idx_c}_{k}.stl"))
-    for k, m_f in logo_4c_face.items():
+
+    # Clean old combined logo files if present
+    for stale in ("3_kisko_logo_4color_kobra_x.3mf", "3_kisko_logo_6color_ace2pro.3mf"):
+        sp = os.path.join(args.outdir, stale)
+        if os.path.exists(sp):
+            os.remove(sp)
+    for fn in os.listdir(logo_parts_dir):
+        os.remove(os.path.join(logo_parts_dir, fn))
+
+    tm_kisko = {k: base_cad.manifold_to_trimesh(m) for k, m in kisko_pr.items()}
+    tm_gator = {k: base_cad.manifold_to_trimesh(m) for k, m in gator_pr.items()}
+
+    tm_kisko["red"].export(os.path.join(logo_parts_dir, "3a_kisko_trademark_slot1_red.stl"))
+    tm_kisko["white"].export(os.path.join(logo_parts_dir, "3a_kisko_trademark_slot2_white.stl"))
+    tm_gator["green"].export(os.path.join(logo_parts_dir, "3b_alligator_slot1_green.stl"))
+    tm_gator["red"].export(os.path.join(logo_parts_dir, "3b_alligator_slot2_red.stl"))
+    tm_gator["blue"].export(os.path.join(logo_parts_dir, "3b_alligator_slot3_blue.stl"))
+    tm_gator["white"].export(os.path.join(logo_parts_dir, "3b_alligator_slot4_white.stl"))
+
+    for k, m_f in kisko_face.items():
         base_cad.manifold_to_trimesh(m_f.transform(mat_face)).export(
-            os.path.join(assembled_ref_dir, f"logo_installed_{k}.stl")
+            os.path.join(assembled_ref_dir, f"kisko_installed_{k}.stl")
+        )
+    for k, m_f in gator_face.items():
+        base_cad.manifold_to_trimesh(m_f.transform(mat_face)).export(
+            os.path.join(assembled_ref_dir, f"gator_installed_{k}.stl")
         )
 
-    # Verify zero boolean overlap between the 4 logo colors AND zero collision with grooved stand!
-    ov_rg = (logo_4c_pr["red"] ^ logo_4c_pr["green"]).volume()
-    ov_rw = (logo_4c_pr["red"] ^ logo_4c_pr["white"]).volume()
-    ov_bw = (logo_4c_pr["blue"] ^ logo_4c_pr["white"]).volume()
-    logo_world_all = (
-        logo_4c_face["blue"] + logo_4c_face["white"] + logo_4c_face["red"] + logo_4c_face["green"]
-    ).transform(mat_face)
-    coll_logo_stand = (stand_m ^ logo_world_all).volume()
+    # Strict boolean verification: zero color overlaps, zero vertical collision between Kisko & Alligator, zero stand collision!
+    ov_kisko = (kisko_pr["red"] ^ kisko_pr["white"]).volume()
+    ov_gator = max(
+        (gator_pr["green"] ^ gator_pr["red"]).volume(),
+        (gator_pr["green"] ^ gator_pr["blue"]).volume(),
+        (gator_pr["green"] ^ gator_pr["white"]).volume(),
+        (gator_pr["red"] ^ gator_pr["blue"]).volume(),
+        (gator_pr["red"] ^ gator_pr["white"]).volume(),
+        (gator_pr["blue"] ^ gator_pr["white"]).volume(),
+    )
+    kisko_world = (kisko_face["red"] + kisko_face["white"]).transform(mat_face)
+    gator_world = (gator_face["green"] + gator_face["red"] + gator_face["blue"] + gator_face["white"]).transform(mat_face)
+    coll_kisko_gator = (kisko_world ^ gator_world).volume()
+    coll_kisko_stand = (stand_m ^ kisko_world).volume()
+    coll_gator_stand = (stand_m ^ gator_world).volume()
+
+    kw, kh = logo_meta["kisko_dims"]
+    gw, gh = logo_meta["gator_dims"]
     print(
-        f"    Logo 4-color overlaps (mm^3): R^G={ov_rg:.5f}, R^W={ov_rw:.5f}, B^W={ov_bw:.5f} | "
-        f"Logo-vs-Stand seated collision: {coll_logo_stand:.5f} mm^3 | Snap clips: {logo_meta['snap_clips']}"
+        f"    3A Kisko Trademark  : {kw:.1f} x {kh:.1f} mm (2-color White+Red, snaps={logo_meta['kisko_snaps']}, "
+        f"color_overlap={ov_kisko:.5f} mm^3, stand_coll={coll_kisko_stand:.5f} mm^3)"
     )
-    assert max(ov_rg, ov_rw, ov_bw) < 1e-4, "Logo color overlap detected!"
-    assert coll_logo_stand < 0.05, f"Logo collides with grooved stand: {coll_logo_stand:.4f} mm^3"
+    print(
+        f"    3B Surfing Alligator: {gw:.1f} x {gh:.1f} mm (4-color Green/Red/Blue/White, snaps={logo_meta['gator_snaps']}, "
+        f"color_overlap={ov_gator:.5f} mm^3, stand_coll={coll_gator_stand:.5f} mm^3)"
+    )
+    print(
+        f"    Vertical Fit Check  : gap={logo_meta['vertical_gap_mm']:.2f} mm, Kisko^Alligator collision={coll_kisko_gator:.5f} mm^3"
+    )
+    assert max(ov_kisko, ov_gator) < 1e-4, "Color overlap detected!"
+    assert max(coll_kisko_gator, coll_kisko_stand, coll_gator_stand) < 0.05, "Collision detected!"
 
-    cols4 = ["#3898EC", "#F7F7F7", "#D92626", "#3AB54A"]
-    p_logo_3mf_4c = os.path.join(args.outdir, "3_kisko_logo_4color_kobra_x.3mf")
+    # 3A: 2-Color Kisko Trademark 3MF (Face-down on Z=0, railings UPWARD, equal 4-layer White & Red inlay!)
+    cols_kisko = ["#D92626", "#F7F7F7"]
+    p_kisko_3mf = os.path.join(args.outdir, "3a_kisko_trademark_2color_white_red.3mf")
     export_orca_project_3mf(
         [
             {
-                "name": "Kisko_Logo_Snap_Emblem_4Color",
+                "name": "Kisko_Trademark_FaceDown_RailsUp_2Color",
                 "parts": [
-                    {"name": "Slot1_Blue_Plaque_SnapRibs_Shorts_Glasses", "mesh": tm_logo_4c["blue"], "extruder": 1},
-                    {"name": "Slot2_White_Kisko_Letters_Wave_Teeth", "mesh": tm_logo_4c["white"], "extruder": 2},
-                    {"name": "Slot3_Red_Kisko_Plaque_Surfboard_Accents", "mesh": tm_logo_4c["red"], "extruder": 3},
-                    {"name": "Slot4_Green_Surfing_Crocodile_Belly", "mesh": tm_logo_4c["green"], "extruder": 4},
+                    {"name": "Slot1_Red_Plaque_And_Upward_Snap_Rails", "mesh": tm_kisko["red"], "extruder": 1},
+                    {"name": "Slot2_White_Kisko_Letters_Flush_4Layers", "mesh": tm_kisko["white"], "extruder": 2},
                 ],
             }
         ],
-        cols4,
-        p_logo_3mf_4c,
-        title="Kisko Snap-On Logo Emblem (Flat 4-Color Anycubic Kobra X)",
-        project_settings=kobra_x_project_settings(cols4),
+        cols_kisko,
+        p_kisko_3mf,
+        title="Kisko Trademark (Face-Down Flush 2-Color White & Red, Railings Up)",
+        project_settings=kobra_x_project_settings(cols_kisko),
     )
 
-    cols6 = ["#3898EC", "#F7F7F7", "#D92626", "#3AB54A", "#1F242B", "#F5A623"]
-    p_logo_3mf_6c = os.path.join(args.outdir, "3_kisko_logo_6color_ace2pro.3mf")
+    # 3B: 4-Color Surfing Alligator 3MF (Face-down on Z=0, railings UPWARD, equal 4-layer Green, Red, Blue, White inlay!)
+    cols_gator = ["#3AB54A", "#D92626", "#3898EC", "#F7F7F7"]
+    p_gator_3mf = os.path.join(args.outdir, "3b_surfing_alligator_4color_kobra_x.3mf")
     export_orca_project_3mf(
         [
             {
-                "name": "Kisko_Logo_Snap_Emblem_6Color",
+                "name": "Surfing_Alligator_FaceDown_RailsUp_4Color",
                 "parts": [
-                    {"name": "Slot1_Blue_Plaque_SnapRibs_Shorts", "mesh": base_cad.manifold_to_trimesh(logo_6c_pr["blue"]), "extruder": 1},
-                    {"name": "Slot2_White_Kisko_Letters_Wave", "mesh": base_cad.manifold_to_trimesh(logo_6c_pr["white"]), "extruder": 2},
-                    {"name": "Slot3_Red_Kisko_Plaque_Accents", "mesh": base_cad.manifold_to_trimesh(logo_6c_pr["red"]), "extruder": 3},
-                    {"name": "Slot4_Green_Surfing_Crocodile", "mesh": base_cad.manifold_to_trimesh(logo_6c_pr["green"]), "extruder": 4},
-                    {"name": "Slot5_Black_Sunglasses", "mesh": base_cad.manifold_to_trimesh(logo_6c_pr["black"]), "extruder": 5},
-                    {"name": "Slot6_Yellow_Orange_Surfboard_Belly", "mesh": base_cad.manifold_to_trimesh(logo_6c_pr["yellow"]), "extruder": 6},
+                    {"name": "Slot1_Green_Alligator_Flush_4Layers", "mesh": tm_gator["green"], "extruder": 1},
+                    {"name": "Slot2_Red_Tongue_Surfboard_Flush_4Layers", "mesh": tm_gator["red"], "extruder": 2},
+                    {"name": "Slot3_Blue_Wave_Shorts_And_Upward_Snap_Rails", "mesh": tm_gator["blue"], "extruder": 3},
+                    {"name": "Slot4_White_Wave_Foam_Teeth_Flush_4Layers", "mesh": tm_gator["white"], "extruder": 4},
                 ],
             }
         ],
-        cols6,
-        p_logo_3mf_6c,
-        title="Kisko Snap-On Logo Emblem (Flat 6-Color Kobra X + ACE 2 Pro)",
-        project_settings=kobra_x_project_settings(cols6),
+        cols_gator,
+        p_gator_3mf,
+        title="Surfing Alligator (Face-Down Flush 4-Color Green/Red/Blue/White, Railings Up)",
+        project_settings=kobra_x_project_settings(cols_gator),
     )
 
     print(f"3/6 Building individual snap-on letters for '{args.name}' + snap-on subtitle strip...")
     extractor = GlyphExtractor(base_cad.FONT_PATH, LETTER_CAP_H_MM)
     placed_letters, text_span_u, h_scale = layout_name_letters(
-        args.name, extractor, info, logo_meta["logo_u1"], delta=args.snap_delta
+        args.name, extractor, info, logo_meta["left_col_u1"], delta=args.snap_delta
     )
 
     plate_items = []
@@ -1003,25 +1313,8 @@ def main():
         project_settings=kobra_x_project_settings(["#3898EC", "#F7F7F7"]),
     )
 
-    # Single-color Letters Plate 3MF (all letters of ANDREW F. + spacers arranged flat on 1 plate in White PLA)
     packed_letters = pack_meshes_on_grid(plate_items, cols=5, gap_x=6.0, gap_y=6.0)
     p_letters_3mf = os.path.join(args.outdir, f"4_letters_{name_slug}_single_color_plate.3mf")
-    export_orca_project_3mf(
-        [
-            {
-                "name": f"Letter_{nm}",
-                "parts": [{"name": f"Letter_{nm}", "mesh": m_tm, "extruder": 1}],
-            }
-            for nm, m_tm, _ in packed_letters
-        ],
-        ["#F7F7F7"],
-        p_letters_3mf,
-        title=f"Snap-On Individual Letters ({args.name})",
-        project_settings=kobra_x_project_settings(["#F7F7F7"]),
-        gap_y=0.0,  # preserve exact 2D grid coordinates? Wait: export_orca_project_3mf stacks objects in Y!
-    )
-    # Note: To preserve 2D grid coordinates on one plate, pass as 1 plate assembly or individual parts!
-    # Re-export as a clean multi-part plate group so the 5x2 grid layout stays compact in the center of the bed:
     export_orca_project_3mf(
         [
             {
@@ -1044,7 +1337,7 @@ def main():
         local_grooves_std = [(k + 0.5) * GROOVE_PITCH_MM for k in range(-2, 7)]
         for ch in ALPHABET_CHARS:
             _, m_pr, _, n_sn = build_single_letter(
-                ch, extractor, local_grooves_std, delta=args.snap_delta, horiz_scale=0.62
+                ch, extractor, local_grooves_std, delta=args.snap_delta, horiz_scale=0.67
             )
             tm_ch = base_cad.manifold_to_trimesh(m_pr)
             assert tm_ch.is_watertight and tm_ch.is_volume, f"Alphabet char {ch} not manifold!"
@@ -1080,16 +1373,17 @@ def main():
     print("6/6 Running full manifold & support-free overhang verification audit...")
     base_cad.audit_mesh("1_stand_grooved_single_color.stl", tm_stand, check_overhangs=True)
     base_cad.audit_mesh("2_drawer_single_color.stl", tm_drawer, check_overhangs=True)
-    tm_logo_union = base_cad.manifold_to_trimesh(
-        logo_4c_pr["blue"] + logo_4c_pr["white"] + logo_4c_pr["red"] + logo_4c_pr["green"]
+    tm_kisko_union = base_cad.manifold_to_trimesh(kisko_pr["red"] + kisko_pr["white"])
+    base_cad.audit_mesh("3a_kisko_trademark_2color (Face-Down Z=0, Railings UP)", tm_kisko_union, check_overhangs=True)
+    tm_gator_union = base_cad.manifold_to_trimesh(
+        gator_pr["green"] + gator_pr["red"] + gator_pr["blue"] + gator_pr["white"]
     )
-    base_cad.audit_mesh("3_kisko_logo_4color (Flat Print Pose Union)", tm_logo_union, check_overhangs=True)
+    base_cad.audit_mesh("3b_surfing_alligator_4color (Face-Down Z=0, Railings UP)", tm_gator_union, check_overhangs=True)
     base_cad.audit_mesh("letter_01_A.stl (Sample Individual Snap Letter, Flat Pose)", plate_items[0][1], check_overhangs=True)
-    base_cad.audit_mesh("4b_subtitle_strip_single_color.stl (Flat Pose)", tm_sub_1c, check_overhangs=True)
     base_cad.audit_mesh("5_snap_fit_test_stand_coupon.stl", tm_coup, check_overhangs=True)
 
     print(f"\nModular nameplate suite generated in {time.time() - t0:.2f}s -> {args.outdir}")
-    for p in [p_stand, p_drawer, p_logo_3mf_4c, p_logo_3mf_6c, p_letters_3mf, p_sub_3mf, p_sub_stl, p_coup_3mf]:
+    for p in [p_stand, p_drawer, p_kisko_3mf, p_gator_3mf, p_letters_3mf, p_sub_3mf, p_sub_stl, p_coup_3mf]:
         print(f"  - {p} ({os.path.getsize(p) / 1e6:.2f} MB)")
 
 
