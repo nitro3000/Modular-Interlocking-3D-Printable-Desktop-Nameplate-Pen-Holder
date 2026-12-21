@@ -1,9 +1,14 @@
-# Kisko Desktop Nameplate, Pen Holder & Drawer — Complete Archive
+# Kisko & Mr. Freeze Desktop Nameplate, Pen Holder & Drawer — Complete Archive
+
+> **Confirmed Optimal Snap Tolerance:** **`Standard (0.00 mm)` (`delta = 0.00 mm`)** — verified from physical test coupon printing. See [`GROOVE_INTERFACE_SPEC.md`](GROOVE_INTERFACE_SPEC.md) for exact reusable groove & snap-rib dimensions for any future logo or element.
+
+![Mr. Freeze 4-Color Flush Inlay Snap-On Element](4_previews_and_docs/mr_freeze_element_preview.png)
 
 ## Repository Structure
-- `1_modular_press_fit/` — **Recommended modular press-fit system**: single-color grooved stand, single-color drawer, **face-down flush-inlay 2-color Kisko Trademark (`White` + `Red`)** & **4-color Surfing Alligator (`Green`, `Red`, `Blue`, `White`)** with upward snap-railings and vertical fit, individual `ANDREW F.` snap-on letters, full 39-character `alphabet_A_to_Z/` customizer library, 2-color subtitle strip, and 10-minute snap-fit test coupon.
+- `GROOVE_INTERFACE_SPEC.md` — Complete reusable horizontal groove & `Standard 0.00 mm` snap-rib specification (plus copy-paste prompt block).
+- `1_modular_press_fit/` — Single-color grooved stand, single-color drawer, **face-down flush-inlay 2-color Kisko Trademark (`White` + `Red`)**, **4-color Surfing Alligator (`Green`, `Red`, `Blue`, `White`)**, **4-color Mr. Freeze (`Sky Blue`, `White`, `Red`, `Dark Navy`)**, individual `ANDREW F.` snap-on letters, full 39-character `alphabet_A_to_Z/` library, 2-color subtitle strip, and 10-minute snap-fit test coupon.
 - `2_unified_one_piece_v2/` — Unified 1-piece stand & multi-color full-stand `.3mf`s + drawer STL.
-- `3_cad_scripts/` — 100% standalone Python CAD generator (`pip install -r requirements.txt` -> `python generate_modular_nameplate.py --name "NEW NAME" --outdir ../custom_out`), bundled with official Kisko logo, font, and Anycubic Kobra X slicer profiles.
+- `3_cad_scripts/` — Standalone Python CAD generators (`generate_modular_nameplate.py`, `generate_mr_freeze.py`), bundled with official logos, font, and Anycubic Kobra X slicer profiles.
 - `4_previews_and_docs/` — High-resolution 3D CAD renders.
 
 ---
@@ -34,18 +39,29 @@ Splitting the official emblem into **two separate, vertically-stacked face-down 
 | **2. Sliding Drawer** | [2_drawer_single_color.stl](1_modular_press_fit/2_drawer_single_color.stl) | **Flat · 1-Color Sky Blue PLA** · `196.2 × 37.5 × 43.5 mm` · 3 compartments + flush finger pull · `0.00 mm²` > 45.5° |
 | **3A. Kisko Trademark (2-Color)** | [3a_kisko_trademark_2color_white_red.3mf](1_modular_press_fit/3a_kisko_trademark_2color_white_red.3mf) | **FACE-DOWN on `Z = 0` (Railings UP)** · **2 Colors: Red + White** · Equal `4` flush color layers (`0.80 mm`) · **OrcaSlicer verified: `8m 49s`, `5` swaps, `max overhang = 34.2°`, `0` warnings** |
 | **3B. Surfing Alligator (4-Color)** | [3b_surfing_alligator_4color_kobra_x.3mf](1_modular_press_fit/3b_surfing_alligator_4color_kobra_x.3mf) | **FACE-DOWN on `Z = 0` (Railings UP)** · **4 Colors: Green, Red, Blue, White** · Equal `4` flush color layers (`0.80 mm`) · **OrcaSlicer verified: `18m 01s`, `13` swaps, `max overhang = 34.2°`, `0` warnings** |
-| **3A/3B Individual Color STLs** | [logo_parts/](1_modular_press_fit/logo_parts) | `3a_kisko_trademark_slot1_red.stl`, `slot2_white.stl` + `3b_alligator_slot1_green.stl`, `slot2_red.stl`, `slot3_blue.stl`, `slot4_white.stl` |
+| **3C. Mr. Freeze Logo (4-Color)** | [3c_mr_freeze_4color_kobra_x.3mf](1_modular_press_fit/3c_mr_freeze_4color_kobra_x.3mf) | **FACE-DOWN on `Z = 0` (Railings UP)** · `78.8 × 22.0 mm` (`5` tracks, `delta = 0.00 mm` verified Standard) · **4 Colors: Sky Blue, White, Red, Dark Navy** · Equal `4` flush layers (`0.80 mm`) · **OrcaSlicer verified: `16m 43s`, `12` swaps, `4.18 g` PLA, `max overhang = 34.2°`, `0` warnings** |
+| **3A/3B/3C Individual Color STLs** | [logo_parts/](1_modular_press_fit/logo_parts) | Kisko, Alligator, and Mr. Freeze individual color STLs (`3c_mr_freeze_slot1_sky_blue.stl` … `slot4_dark_blue.stl`) |
 | **4. `ANDREW F.` Letters Plate** | [4_letters_ANDREW_F_single_color_plate.3mf](1_modular_press_fit/4_letters_ANDREW_F_single_color_plate.3mf) · [4_letters_ANDREW_F/](1_modular_press_fit/4_letters_ANDREW_F) | **1-Color White PLA** · All 8 individual snap-on characters (`A, N, D, R, E, W, F, .`) + `4 mm` / `9 mm` flush kerning spacers · `0.00 mm²` > 45.5° |
 | **4B. Subtitle Snap Strip** | [4b_subtitle_strip_2color_kobra_x.3mf](1_modular_press_fit/4b_subtitle_strip_2color_kobra_x.3mf) · [4b_subtitle_strip_single_color.stl](1_modular_press_fit/4b_subtitle_strip_single_color.stl) | **2-Color (`1` filament swap, `~10 min`)** or **1-Color STL** · `PRODUCT DEVELOPMENT MANAGER` on a 2-track (`9.0 mm`) snap-on rail |
 | **Full Customizer Alphabet** | [alphabet_A_to_Z/](1_modular_press_fit/alphabet_A_to_Z) | All **39 pre-built snap-on characters** (`char_A.stl`–`char_Z.stl`, `char_0.stl`–`char_9.stl`, `char_DOT.stl`, `char_DASH.stl`, `char_APOS.stl`) |
-| **5. 10-Min Snap Test Coupon** | [5_snap_fit_test_coupon_plate.3mf](1_modular_press_fit/5_snap_fit_test_coupon_plate.3mf) | Mini `32 mm` 49° grooved stand section + 3 test `'A'` letters (**Tight `+0.03 mm`**, **Standard `0.00 mm`**, **Loose `-0.04 mm`**) |
-| **Parametric CAD Generator** | [generate_modular_nameplate.py](3_cad_scripts/generate_modular_nameplate.py) · [orca_3mf.py](3_cad_scripts/orca_3mf.py) | Python 3.12 generator with CLI flags `--name`, `--subtitle`, `--snap-delta` |
+| **5. 10-Min Snap Test Coupon** | [5_snap_fit_test_coupon_plate.3mf](1_modular_press_fit/5_snap_fit_test_coupon_plate.3mf) | Mini `32 mm` 49° grooved stand section + 3 test `'A'` letters (**Confirmed best fit: `Standard 0.00 mm`**) |
+| **Groove & Snap-Fit Spec** | [GROOVE_INTERFACE_SPEC.md](1_modular_press_fit/GROOVE_INTERFACE_SPEC.md) | Exact reusable groove dimensions, `Standard 0.00 mm` snap-rib coordinates, and copy-paste spec block for any future logo |
+| **Parametric CAD Generators** | [generate_modular_nameplate.py](3_cad_scripts/generate_modular_nameplate.py) · [generate_mr_freeze.py](3_cad_scripts/generate_mr_freeze.py) · [orca_3mf.py](3_cad_scripts/orca_3mf.py) | Python 3.12 generators with CLI flags `--name`, `--subtitle`, `--snap-delta` |
 
 ---
 
 ## ACE Gen 2 Filament Slot Mapping (`Anycubic Slicer Next` / `OrcaSlicer`)
 
-Both `.3mf` files are saved in native **Bambu/Orca production project format** (`Metadata/model_settings.config` + `Metadata/project_settings.config` for `Anycubic Kobra X 0.4 nozzle` at `0.20 mm` layer height) — **do not flip or rotate them** after opening; they are already oriented face-down on `Z = 0` with snap-railings upward and properly pre-rotated (`det = +1`) so text reads forward once peeled off the bed!
+All `.3mf` files are saved in native **Bambu/Orca production project format** (`Metadata/model_settings.config` + `Metadata/project_settings.config` for `Anycubic Kobra X 0.4 nozzle` at `0.20 mm` layer height) — **do not flip or rotate them** after opening; they are already oriented face-down on `Z = 0` with snap-railings upward and properly pre-rotated (`det = +1`) so text reads forward once peeled off the bed!
+
+### [3c_mr_freeze_4color_kobra_x.3mf](1_modular_press_fit/3c_mr_freeze_4color_kobra_x.3mf) — 4 Colors (`16m 43s`, `12` swaps, `4.18 g` PLA)
+
+| Slot | Anycubic PLA Color | Pre-Assigned Mesh Part | Layers |
+| :--- | :--- | :--- | :--- |
+| **Slot 1** | **Sky Blue** (`#3898EC`) | `Slot1_SkyBlue_Frost_Border_And_Upward_Snap_Rails` | Flush inlay `Z = 0.00–0.80 mm` (`4` layers) + solid backing + upward snap rails (`Z = 0.80–3.37 mm`) |
+| **Slot 2** | **Pure White** (`#F7F7F7`) | `Slot2_White_SnowCaps_Wave_Flush_4Layers` | Flush inlay `Z = 0.00–0.80 mm` (`4` layers) |
+| **Slot 3** | **Bright Red** (`#D92626`) | `Slot3_Red_MrFreeze_Letters_Flush_4Layers` | Flush inlay `Z = 0.00–0.80 mm` (`4` layers) |
+| **Slot 4** | **Dark Navy Blue** (`#113C8A`) | `Slot4_DarkNavy_Outlines_Flush_4Layers` | Flush inlay `Z = 0.00–0.80 mm` (`4` layers) |
 
 ### [3a_kisko_trademark_2color_white_red.3mf](1_modular_press_fit/3a_kisko_trademark_2color_white_red.3mf) — 2 Colors (`8m 49s`, `5` swaps)
 
