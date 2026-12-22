@@ -2,13 +2,13 @@
 
 > **Confirmed Optimal Snap Tolerance:** **`Standard (0.00 mm)` (`delta = 0.00 mm`)** — verified from physical test coupon printing. See [`GROOVE_INTERFACE_SPEC.md`](GROOVE_INTERFACE_SPEC.md) for exact reusable groove & snap-rib dimensions for any future logo or element.
 
-![Mr. Freeze 4-Color Flush Inlay Snap-On Element](4_previews_and_docs/mr_freeze_element_preview.png)
+![7 Snap-On Front Gadgets Showcase](4_previews_and_docs/front_gadgets_preview.png)
 
 ## Repository Structure
 - `GROOVE_INTERFACE_SPEC.md` — Complete reusable horizontal groove & `Standard 0.00 mm` snap-rib specification (plus copy-paste prompt block).
-- `1_modular_press_fit/` — Single-color grooved stand, single-color drawer, **face-down flush-inlay 2-color Kisko Trademark (`White` + `Red`)**, **4-color Surfing Alligator (`Green`, `Red`, `Blue`, `White`)**, **4-color Mr. Freeze (`Sky Blue`, `White`, `Red`, `Dark Navy`)**, individual `ANDREW F.` snap-on letters, full 39-character `alphabet_A_to_Z/` library, 2-color subtitle strip, **`subtitle_templates/`** (blank `80 / 100 / 115 mm` face-down bars + step-by-step flush text `README.md`), and 10-minute snap-fit test coupon.
+- `1_modular_press_fit/` — Single-color grooved stand, single-color drawer, **face-down flush-inlay 2-color Kisko Trademark (`White` + `Red`)**, **4-color Surfing Alligator (`Green`, `Red`, `Blue`, `White`)**, **4-color Mr. Freeze (`Sky Blue`, `White`, `Red`, `Dark Navy`)**, **`front_gadgets/`** (**Focus Mode / Do Not Disturb, Canada, Red Poppy, Ukraine, Jamaica, Brazil, Mexico**), individual `ANDREW F.` snap-on letters, full 39-character `alphabet_A_to_Z/` library, 2-color subtitle strip, **`subtitle_templates/`** (blank `80 / 100 / 115 mm` face-down bars + step-by-step flush text `README.md`), and 10-minute snap-fit test coupon.
 - `2_unified_one_piece_v2/` — Unified 1-piece stand & multi-color full-stand `.3mf`s + drawer STL.
-- `3_cad_scripts/` — Standalone Python CAD generators (`generate_modular_nameplate.py`, `generate_mr_freeze.py`, `generate_subtitle_templates.py`), bundled with official logos, font, and Anycubic Kobra X slicer profiles.
+- `3_cad_scripts/` — Standalone Python CAD generators (`generate_modular_nameplate.py`, `generate_mr_freeze.py`, `generate_subtitle_templates.py`, `generate_front_gadgets.py`), bundled with official logos, font, and Anycubic Kobra X slicer profiles.
 - `4_previews_and_docs/` — High-resolution 3D CAD renders.
 
 ---
@@ -44,10 +44,11 @@ Splitting the official emblem into **two separate, vertically-stacked face-down 
 | **4. `ANDREW F.` Letters Plate** | [4_letters_ANDREW_F_single_color_plate.3mf](1_modular_press_fit/4_letters_ANDREW_F_single_color_plate.3mf) · [4_letters_ANDREW_F/](1_modular_press_fit/4_letters_ANDREW_F) | **1-Color White PLA** · All 8 individual snap-on characters (`A, N, D, R, E, W, F, .`) + `4 mm` / `9 mm` flush kerning spacers · `0.00 mm²` > 45.5° |
 | **4B. Subtitle Snap Strip** | [4b_subtitle_strip_2color_kobra_x.3mf](1_modular_press_fit/4b_subtitle_strip_2color_kobra_x.3mf) · [4b_subtitle_strip_single_color.stl](1_modular_press_fit/4b_subtitle_strip_single_color.stl) | **2-Color (`1` filament swap, `~10 min`)** or **1-Color STL** · `PRODUCT DEVELOPMENT MANAGER` on a 2-track (`9.0 mm`) snap-on rail |
 | **4C. Blank Subtitle Bar Templates** | [subtitle_templates/README.md](1_modular_press_fit/subtitle_templates/README.md) · [80 mm](1_modular_press_fit/subtitle_templates/blank_subtitle_bar_80mm_facedown.3mf) · [100 mm](1_modular_press_fit/subtitle_templates/blank_subtitle_bar_100mm_facedown.3mf) · [115 mm](1_modular_press_fit/subtitle_templates/blank_subtitle_bar_115mm_facedown.3mf) | **FACE-DOWN on `Z = 0` (Railings UP)** · Pre-loaded Slot 1 Blue + Slot 2 White · Add any title in 30s with Anycubic Slicer Next's **Text (`T`) → Modifier** tool (`max overhang = 34.2°`, `17` layers, `0` warnings) |
+| **4D. Snap-On Front Gadgets (7)** | [front_gadgets/README.md](1_modular_press_fit/front_gadgets/README.md) · [front_gadgets/](1_modular_press_fit/front_gadgets) | **Status (`Focus Mode / Do Not Disturb`), Canada, Red Poppy, Ukraine, Jamaica, Brazil, Mexico** · Face-down flush `0.80 mm` (`4` layers), `Standard 0.00 mm`, all 7 OrcaSlicer verified (`5–13 min`, `0` warnings) |
 | **Full Customizer Alphabet** | [alphabet_A_to_Z/](1_modular_press_fit/alphabet_A_to_Z) | All **39 pre-built snap-on characters** (`char_A.stl`–`char_Z.stl`, `char_0.stl`–`char_9.stl`, `char_DOT.stl`, `char_DASH.stl`, `char_APOS.stl`) |
 | **5. 10-Min Snap Test Coupon** | [5_snap_fit_test_coupon_plate.3mf](1_modular_press_fit/5_snap_fit_test_coupon_plate.3mf) | Mini `32 mm` 49° grooved stand section + 3 test `'A'` letters (**Confirmed best fit: `Standard 0.00 mm`**) |
 | **Groove & Snap-Fit Spec** | [GROOVE_INTERFACE_SPEC.md](1_modular_press_fit/GROOVE_INTERFACE_SPEC.md) | Exact reusable groove dimensions, `Standard 0.00 mm` snap-rib coordinates, and copy-paste spec block for any future logo |
-| **Parametric CAD Generators** | [generate_modular_nameplate.py](3_cad_scripts/generate_modular_nameplate.py) · [generate_mr_freeze.py](3_cad_scripts/generate_mr_freeze.py) · [generate_subtitle_templates.py](3_cad_scripts/generate_subtitle_templates.py) · [orca_3mf.py](3_cad_scripts/orca_3mf.py) | Python 3.12 generators with CLI flags `--name`, `--subtitle`, `--snap-delta` |
+| **Parametric CAD Generators** | [generate_modular_nameplate.py](3_cad_scripts/generate_modular_nameplate.py) · [generate_mr_freeze.py](3_cad_scripts/generate_mr_freeze.py) · [generate_subtitle_templates.py](3_cad_scripts/generate_subtitle_templates.py) · [generate_front_gadgets.py](3_cad_scripts/generate_front_gadgets.py) · [orca_3mf.py](3_cad_scripts/orca_3mf.py) | Python 3.12 generators with CLI flags `--name`, `--subtitle`, `--snap-delta` |
 
 ---
 
